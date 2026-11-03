@@ -24,16 +24,30 @@ vim.keymap.set("n", "<leader>C", function()
    })
 end)
 vim.keymap.set("n", "<leader>gs", '<cmd>FzfLua git_status<CR>')
-vim.keymap.set("n", "<leader>gdh", '<cmd>GitDiff<CR>')
-vim.keymap.set("n", "<leader>gdd", function()
-   -- diff against the most recently committed-to origin/develop/* branch
+-- $DIFF_DEFAULT_BRANCH, else the most recently committed-to origin/develop/* branch of the repo at cwd
+local function default_branch(cwd)
+   local default = vim.env.DIFF_DEFAULT_BRANCH
+   if default and default ~= "" then
+      return default
+   end
    local res = vim.system({ "git", "for-each-ref", "--sort=-committerdate", "--count=1",
-      "--format=%(refname:short)", "refs/remotes/origin/develop/" }, { text = true }):wait()
+      "--format=%(refname:short)", "refs/remotes/origin/develop/" }, { cwd = cwd, text = true }):wait()
    local ref = vim.trim(res.stdout or "")
    if res.code ~= 0 or ref == "" then
       return vim.notify("gitdiff: no origin/develop/* branch found", vim.log.levels.ERROR)
    end
-   vim.cmd.GitDiff(ref)
+   return ref
+end
+vim.keymap.set("n", "<leader>gdh", '<cmd>GitDiff<CR>')
+vim.keymap.set("n", "<leader>gdd", function()
+   local ref = default_branch()
+   if ref then vim.cmd.GitDiff(ref) end
+end)
+-- the open file only
+vim.keymap.set("n", "<leader>gdfh", '<cmd>GitDiff HEAD %<CR>')
+vim.keymap.set("n", "<leader>gdfd", function()
+   local ref = default_branch(vim.fn.expand("%:p:h"))
+   if ref then vim.cmd.GitDiff(ref, "%") end
 end)
 vim.keymap.set("n", "<leader>gb", '<cmd>FzfLua git_bcommits<CR>')
 vim.keymap.set("n", "<leader>.", '<cmd>FzfLua resume<CR>')

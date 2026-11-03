@@ -102,7 +102,8 @@ local function nonblank(s)
    return #s - select(2, s:gsub("%s", ""))
 end
 
--- changed byte ranges of each side, plus how alike the lines are (0..1, ignoring whitespace)
+-- changed byte ranges of each side, removed text keyed by the 0-based byte column of new it
+-- belongs before (dels), plus how alike the lines are (0..1, ignoring whitespace)
 local function word_diff(old, new)
    if #old > 1000 or #new > 1000 then
       return
@@ -118,12 +119,15 @@ local function word_diff(old, new)
       end
       return table.concat(out, "\n") .. "\n"
    end
-   local w, changed = { old = {}, new = {} }, 0
+   local w, changed = { old = {}, new = {}, dels = {} }, 0
    for _, h in ipairs(vim.text.diff(join(old, ot), join(new, nt), { result_type = "indices" })) do
       if h[2] > 0 then
          local r = { ot[h[1]][1], ot[h[1] + h[2] - 1][2] }
          w.old[#w.old + 1] = r
          changed = changed + nonblank(old:sub(r[1], r[2]))
+         -- a pure deletion's h[3] is the new token it follows (0 = start of line)
+         local col = h[4] > 0 and nt[h[3]][1] - 1 or h[3] > 0 and nt[h[3]][2] or 0
+         w.dels[#w.dels + 1] = { col, old:sub(r[1], r[2]), replaced = h[4] > 0 }
       end
       if h[4] > 0 then
          local r = { nt[h[3]][1], nt[h[3] + h[4] - 1][2] }
@@ -200,15 +204,16 @@ local function compute(old, new)
          kinds[sb + k] = (h.type == "change" and k < ca) and "change" or "add"
       end
       if h.type == "change" and M.config.word_diff then
-         -- old_words[i]: changed ranges of h.old[i]; new_words[lnum]: changed ranges of new line lnum
-         h.old_words, h.new_words = {}, {}
+         -- old_words[i]: changed ranges of h.old[i]; new_words[lnum]: changed ranges of new line lnum;
+         -- new_dels[lnum]: removed text shown inline in new line lnum
+         h.old_words, h.new_words, h.new_dels = {}, {}, {}
          for k = 0, cb - 1 do
             kinds[sb + k] = "add"
          end
          for _, pr in ipairs(pair_lines(h.old, vim.list_slice(new, sb, sb + cb - 1))) do
             local lnum = sb + pr[2] - 1
             kinds[lnum] = "change"
-            h.old_words[pr[1]], h.new_words[lnum] = pr[3].old, pr[3].new
+            h.old_words[pr[1]], h.new_words[lnum], h.new_dels[lnum] = pr[3].old, pr[3].new, pr[3].dels
          end
       end
       stats.added = stats.added + cb
@@ -259,7 +264,7 @@ local function removed_virt(h, width, ts)
       end
       for _, r in ipairs(h.old_words and h.old_words[i] or {}) do
          add(r[1] - 1, "GitDiffDeleteLine")
-         add(r[2], { "GitDiffDeleteLine", "GitDiffText" })
+         add(r[2], { "GitDiffDeleteLine", "GitDiffTextDelete" })
       end
       add(#l, "GitDiffDeleteLine")
       chunks[#chunks + 1] = { string.rep(" ", math.max(width - col, 0)), "GitDiffDeleteLine" }
@@ -268,11 +273,42 @@ local function removed_virt(h, width, ts)
    return vl
 end
 
+-- removed words inside changed lines, drawn before the text that replaced them
+local function render_inline_removed(buf)
+   local tab = string.rep(" ", vim.bo[buf].tabstop)
+   for _, h in ipairs(state[buf].d.hunks) do
+      for lnum, dels in pairs(h.new_dels or {}) do
+         for _, del in ipairs(dels) do
+            local vt = { { del[2]:gsub("\t", tab), "GitDiffTextDelete" } }
+            if del.replaced then
+               vt[2] = { " ➜ ", "GitDiffArrow" }
+            end
+            api.nvim_buf_set_extmark(buf, ns_removed, lnum - 1, del[1], { virt_text = vt, virt_text_pos = "inline",
+               hl_mode = "combine", priority = 20 })
+         end
+      end
+   end
+end
+
+-- removed lines as virt_lines when show_removed is on, otherwise removed words inline
 local function render_removed(buf)
    local st = state[buf]
    api.nvim_buf_clear_namespace(buf, ns_removed, 0, -1)
-   if not st.show_removed or st.d.deleted then
+   if st.d.deleted then
       return
+   end
+   for _, h in ipairs(st.d.hunks) do
+      -- removed lines shown inline don't count unless the full removed lines are shown
+      local n = h.removed - (st.show_removed and 0 or vim.tbl_count(h.new_dels or {}))
+      if n > 0 then
+         api.nvim_buf_set_extmark(buf, ns_removed, h.anchor - 1, 0, {
+            virt_text = { { ("  -%d line%s"):format(n, n == 1 and "" or "s"), "GitDiffDeleteSign" } },
+            virt_text_pos = "eol",
+         })
+      end
+   end
+   if not st.show_removed then
+      return render_inline_removed(buf)
    end
    local width, ts = vim.o.columns, vim.bo[buf].tabstop
    for _, h in ipairs(st.d.hunks) do
@@ -301,19 +337,13 @@ local function decorate(buf, st)
          sign_hl_group = g .. "Sign", number_hl_group = g .. "Nr", priority = 10 })
    end
    for _, h in ipairs(d.hunks) do
-      if h.removed > 0 then
-         api.nvim_buf_set_extmark(buf, ns, h.anchor - 1, 0, {
-            virt_text = { { ("  -%d line%s"):format(h.removed, h.removed == 1 and "" or "s"), "GitDiffDeleteSign" } },
-            virt_text_pos = "eol",
-         })
-      end
       if h.type == "delete" then
          api.nvim_buf_set_extmark(buf, ns, h.anchor - 1, 0, { sign_text = h.above and "▔" or "▁",
             sign_hl_group = "GitDiffDeleteSign", number_hl_group = "GitDiffDeleteNr", priority = 10 })
       end
       for lnum, ranges in pairs(h.new_words or {}) do
          for _, r in ipairs(ranges) do
-            api.nvim_buf_set_extmark(buf, ns, lnum - 1, r[1] - 1, { end_col = r[2], hl_group = "GitDiffText", priority = 20 })
+            api.nvim_buf_set_extmark(buf, ns, lnum - 1, r[1] - 1, { end_col = r[2], hl_group = "GitDiffTextAdd", priority = 20 })
          end
       end
    end
@@ -501,7 +531,7 @@ local function open_real(buf)
 end
 
 local help = {
-   "]c / [c  next / previous hunk",
+   "]c / [c  next / previous hunk  (also ) / ()",
    "dr       toggle removed lines",
    "<CR> gf  open working-tree file at this line",
    "-        folder view",
@@ -519,6 +549,8 @@ local function create_buffer(name)
    end
    map("]c", function() jump(buf, 1) end, "next hunk")
    map("[c", function() jump(buf, -1) end, "previous hunk")
+   map(")", function() jump(buf, 1) end, "next hunk")
+   map("(", function() jump(buf, -1) end, "previous hunk")
    map("dr", function() M.toggle_removed(buf) end, "toggle removed lines")
    map("q", function() close(buf) end, "back")
    map("-", function() to_tree(buf) end, "folder view")
@@ -593,6 +625,15 @@ function M.open(ref, path, opts)
          if lnum == 1 then reveal_top(buf) end
       end)
    end)
+end
+
+-- what a diff buffer's lines come from, for blame: { abs, root }, plus { rev, path } when
+-- the file is deleted and the buffer shows it at rev. nil when buf is not a diff buffer.
+function M.source(buf)
+   local st = state[buf]
+   if not st then return end
+   local p = st.p
+   return { abs = p.abs, root = p.root, rev = st.d.deleted and p.ref or nil, path = p.old_path }
 end
 
 function M.refresh(buf)

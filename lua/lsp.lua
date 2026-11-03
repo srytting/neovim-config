@@ -20,36 +20,36 @@ end
 -- ^^^ Setup ^^^ --
 
 -- ▾▾▾ C++ ▾▾▾ --
-vim.lsp.config.gcc_lsp = {
-  cmd = { 'gcc-lsp', '--jobs', '4' },
-  filetypes = { 'c', 'cpp' },
-  root_markers = { 'compile_commands.json', '.git' },
-}
-vim.lsp.enable('gcc_lsp')
-
--- vim.lsp.config.clangd = {
---    cmd = {
---       "clangd",
---       "--background-index",
---       "--clang-tidy",
---       "-j=8",
---    },
---    filetypes = { "c", "cpp", "objc", "objcpp", "cuda", "proto" },
---    capabilities = vim.tbl_deep_extend('force', capabilities, {
---       offsetEncoding = { "utf-16" },
---    }),
---    root_markers = {
---       "compile_commands.json",
---       ".clangd",
---       ".clang-tidy",
---       ".clang-format",
---       "CMakeLists.txt",
---       "compile_flags.txt",
---       "configure.ac",
---       ".git",
---       vim.uv.cwd(),
---    },
+-- vim.lsp.config.gcc_lsp = {
+--   cmd = { 'gcc-lsp', '--jobs', '4' },
+--   filetypes = { 'c', 'cpp' },
+--   root_markers = { 'compile_commands.json', '.git' },
 -- }
+-- vim.lsp.enable('gcc_lsp')
+
+vim.lsp.config.clangd = {
+   cmd = {
+      "clangd",
+      "--background-index",
+      "--clang-tidy",
+      "-j=8",
+   },
+   filetypes = { "c", "cpp", "objc", "objcpp", "cuda", "proto" },
+   capabilities = vim.tbl_deep_extend('force', capabilities, {
+      offsetEncoding = { "utf-16" },
+   }),
+   root_markers = {
+      "compile_commands.json",
+      ".clangd",
+      ".clang-tidy",
+      ".clang-format",
+      "CMakeLists.txt",
+      "compile_flags.txt",
+      "configure.ac",
+      ".git",
+      vim.uv.cwd(),
+   },
+}
 -- ^^^ C++ ^^^ --
 
 -- ▾▾▾ Markdown Oxide ▾▾▾ --
@@ -237,6 +237,19 @@ vim.lsp.config.gopls = {
 vim.lsp.enable("gopls")
 -- ^^^ Go ^^^ --
 
+-- ▾▾▾ Lean ▾▾▾ --
+vim.lsp.config.leanls = {
+   -- elan's installer only edits bash/zsh profiles, so fall back to its bin dir
+   -- when nvim isn't started from a nushell that prepends it.
+   cmd = {
+      vim.fn.exepath("lake") ~= "" and "lake" or vim.fs.joinpath(vim.env.HOME, ".elan", "bin", "lake"),
+      "serve", "--",
+   },
+   filetypes = { "lean" },
+   root_markers = { "lakefile.toml", "lakefile.lean", "lean-toolchain", ".git" },
+}
+-- ^^^ Lean ^^^ --
+
 -- ▾▾▾ Commands ▾▾▾ --
 vim.api.nvim_create_user_command("LspStart", function()
    vim.cmd.e()
@@ -344,5 +357,6 @@ vim.lsp.enable({
    "basedpyright",
    "ruff",
    "markdown_oxide",
-   "gopls"
+   "gopls",
+   "leanls",
 })
