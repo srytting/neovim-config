@@ -227,3 +227,10 @@ require('lspsaga').setup({
    -- breadcrumbs at the top of the window showing current LSP scope
    symbol_in_winbar = { enabled = true },
 })
+
+-- lean.nvim reads vim.g.lean_config and sets up the LSP (leanls), infoview, abbreviations itself
+vim.g.lean_config = { mappings = true }
+vim.pack.add({
+   { src = "https://github.com/Julian/lean.nvim" },
+   { src = "https://github.com/nvim-lua/plenary.nvim" },
+})

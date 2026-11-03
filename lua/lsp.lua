@@ -237,19 +237,6 @@ vim.lsp.config.gopls = {
 vim.lsp.enable("gopls")
 -- ^^^ Go ^^^ --
 
--- ▾▾▾ Lean ▾▾▾ --
-vim.lsp.config.leanls = {
-   -- elan's installer only edits bash/zsh profiles, so fall back to its bin dir
-   -- when nvim isn't started from a nushell that prepends it.
-   cmd = {
-      vim.fn.exepath("lake") ~= "" and "lake" or vim.fs.joinpath(vim.env.HOME, ".elan", "bin", "lake"),
-      "serve", "--",
-   },
-   filetypes = { "lean" },
-   root_markers = { "lakefile.toml", "lakefile.lean", "lean-toolchain", ".git" },
-}
--- ^^^ Lean ^^^ --
-
 -- ▾▾▾ Commands ▾▾▾ --
 vim.api.nvim_create_user_command("LspStart", function()
    vim.cmd.e()
@@ -358,5 +345,4 @@ vim.lsp.enable({
    "ruff",
    "markdown_oxide",
    "gopls",
-   "leanls",
 })
