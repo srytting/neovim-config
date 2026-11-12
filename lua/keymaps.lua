@@ -62,9 +62,14 @@ vim.keymap.set('n', '<leader>q', vim.lsp.buf.hover, {})
 vim.keymap.set('n', '<leader>g', vim.lsp.buf.definition, {})
 vim.keymap.set('n', '<F1>', vim.lsp.buf.rename, {})
 vim.keymap.set('n', '<leader>w', function()
-   -- conform runs the configured CLI formatters (markdown -> mdformat + cbfmt)
-   -- and falls back to LSP formatting for every other filetype
-   require('conform').format({ lsp_format = 'fallback' })
+   -- conform runs the configured CLI formatters (markdown -> mdformat + cbfmt; C++ per
+   -- .nvim/project.toml) and falls back to LSP formatting for every other filetype
+   local ran = require('conform').format({ lsp_format = 'fallback' }, function(err)
+      if err then vim.notify('format: ' .. err, vim.log.levels.ERROR) end
+   end)
+   if not ran then
+      vim.notify('format: no formatter or formatting LSP for this buffer', vim.log.levels.WARN)
+   end
 end)
 vim.keymap.set('n', ')', function() vim.diagnostic.jump({ count = 1 }) end)
 vim.keymap.set('n', '(', function() vim.diagnostic.jump({ count = -1 }) end)

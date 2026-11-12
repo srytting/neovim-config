@@ -203,6 +203,16 @@ require('render-markdown').setup({
 
 vim.pack.add({ "https://github.com/nvim-treesitter/nvim-treesitter-textobjects" })
 vim.pack.add({ "https://github.com/EdenEast/nightfox.nvim" })
+require("nightfox").setup({
+   groups = {
+      carbonfox = {
+         -- clangd semantic tokens: enum types get a darker teal-blue, between
+         -- the struct/class teal (#08bdba) and the member blue (#78a9ff), so
+         -- they read as related to but distinct from structs/classes.
+         ["@lsp.type.enum"] = { fg = "#2f8fbf" },
+      },
+   },
+})
 vim.cmd("colorscheme carbonfox")
 
 vim.pack.add({ "https://github.com/sindrets/diffview.nvim" })
@@ -210,14 +220,30 @@ vim.pack.add({ "https://github.com/lionyxml/gitlineage.nvim" })
 require("gitlineage").setup()
 
 vim.pack.add({ "https://github.com/stevearc/conform.nvim" })
+
+-- C/C++ use the LSP's formatting (clangd -> clang-format) unless the project's
+-- `.nvim/project.toml` prefers a formatter: [format] preferred = { cpp = "cpp-format" }
+local function project_formatters(filetype)
+   return function(bufnr)
+      return require("project").preferred_formatters(bufnr, filetype) or {}
+   end
+end
+
 require("conform").setup({
    formatters_by_ft = {
       -- mdformat normalizes the markdown, cbfmt formats the code blocks within it
       markdown = { "mdformat", "cbfmt" },
+      cpp = project_formatters("cpp"),
+      c = project_formatters("c"),
    },
    formatters = {
       cbfmt = {
          prepend_args = { "--config", vim.fn.stdpath("config") .. "/cbfmt.toml" },
+      },
+      -- ~/projects/cpp-format; style from the nearest .cpp-format.toml
+      cpp_format = {
+         command = "cpp-format",
+         args = { "--assume-filename", "$FILENAME" },
       },
    },
 })

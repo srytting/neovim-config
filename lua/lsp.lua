@@ -20,12 +20,17 @@ end
 -- ^^^ Setup ^^^ --
 
 -- ▾▾▾ C++ ▾▾▾ --
--- vim.lsp.config.gcc_lsp = {
---   cmd = { 'gcc-lsp', '--jobs', '4' },
---   filetypes = { 'c', 'cpp' },
---   root_markers = { 'compile_commands.json', '.git' },
--- }
--- vim.lsp.enable('gcc_lsp')
+-- clangd is the default; a project's `.nvim/project.toml` can prefer gcc-lsp instead:
+--   [lsp]
+--   preferred = { cpp = "gcc-lsp" }
+local project = require("project")
+
+vim.lsp.config.gcc_lsp = {
+   cmd = { 'gcc-lsp', '--jobs', '4' },
+   filetypes = { 'c', 'cpp' },
+   root_dir = project.lsp_root_dir('gcc_lsp', { 'compile_commands.json', '.git' }, { opt_in = true }),
+}
+vim.lsp.enable('gcc_lsp')
 
 vim.lsp.config.clangd = {
    cmd = {
@@ -38,7 +43,7 @@ vim.lsp.config.clangd = {
    capabilities = vim.tbl_deep_extend('force', capabilities, {
       offsetEncoding = { "utf-16" },
    }),
-   root_markers = {
+   root_dir = project.lsp_root_dir('clangd', {
       "compile_commands.json",
       ".clangd",
       ".clang-tidy",
@@ -47,9 +52,10 @@ vim.lsp.config.clangd = {
       "compile_flags.txt",
       "configure.ac",
       ".git",
-      vim.uv.cwd(),
-   },
+   }),
 }
+vim.lsp.enable('clangd')
+
 -- ^^^ C++ ^^^ --
 
 -- ▾▾▾ Markdown Oxide ▾▾▾ --
@@ -334,7 +340,6 @@ vim.lsp.handlers["textDocument/hover"] = function(err, result, ctx, config)
 end
 
 vim.lsp.enable({
-   "clangd",
    "rust_analyzer",
    "htmlls",
    "cmake",
