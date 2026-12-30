@@ -243,6 +243,19 @@ vim.lsp.config.gopls = {
 vim.lsp.enable("gopls")
 -- ^^^ Go ^^^ --
 
+-- ▾▾▾ SystemVerilog ▾▾▾ --
+-- slang-server (installed with :MasonInstall slang-server) compiles the design with slang, so
+-- diagnostics, hover and go-to-definition follow packages, parameters and generate blocks.
+-- It indexes every .sv/.svh/.v/.vh under the root; a project can add `.slang/server.json`
+-- to pass slang flags or pick a build file.
+vim.lsp.config.slang_server = {
+   cmd = { "slang-server" },
+   filetypes = { "systemverilog", "verilog" },
+   root_markers = { ".slang", ".git" },
+}
+vim.lsp.enable("slang_server")
+-- ^^^ SystemVerilog ^^^ --
+
 -- ▾▾▾ Commands ▾▾▾ --
 vim.api.nvim_create_user_command("LspStart", function()
    vim.cmd.e()

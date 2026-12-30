@@ -139,3 +139,9 @@ require('gitdiff').setup()
 require('autocmds')
 -- require('statusline')
 
+
+-- Machine-local configs kept out of this repo: any *.lua in stdpath("data")/local is sourced.
+for _, f in ipairs(vim.fn.glob(vim.fn.stdpath("data") .. "/local/*.lua", false, true)) do
+    local ok, err = pcall(dofile, f)
+    if not ok then vim.notify("local config " .. f .. ": " .. err, vim.log.levels.ERROR) end
+end
